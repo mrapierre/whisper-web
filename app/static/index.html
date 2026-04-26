@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whisper — Voice to Text</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f0f4f8;min-height:100vh;display:flex;flex-direction:column}
+header{background:#003087;color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+header h1{font-size:18px;font-weight:600;letter-spacing:.5px}
+header .sub{font-size:13px;opacity:.65;margin-left:auto}
+main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:flex;flex-direction:column;gap:20px}
+.card{background:#fff;border-radius:12px;padding:28px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.record-area{display:flex;flex-direction:column;align-items:center;gap:16px}
+#record-btn{width:100px;height:100px;border-radius:50%;border:none;background:#003087;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:all .2s;box-shadow:0 4px 16px rgba(0,48,135,.3);font-size:12px;font-weight:700;letter-spacing:.5px}
+#record-btn:hover{transform:scale(1.05)}
+#record-btn.recording{background:#c00000;box-shadow:0 4px 20px rgba(192,0,0,.4);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#status{font-size:14px;color:#666;min-height:20px;text-align:center}
+#status.active{color:#c00000;font-weight:500}
+#status.done{color:#2e7d32;font-weight:500}
+.divider{display:flex;align-items:center;gap:12px;color:#aaa;font-size:12px;font-weight:500;margin:20px 0}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:#eee}
+.upload-area{border:2px dashed #d0d8e8;border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;background:#f8fafc}
+.upload-area:hover,.upload-area.dragover{border-color:#003087;background:#f0f4ff}
+.upload-area p{font-size:14px;color:#666;margin-top:8px}
+.upload-area .hint{font-size:12px;color:#aaa;margin-top:4px}
+#file-input{display:none}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.toggle-info h3{font-size:14px;font-weight:600;color:#222}
+.toggle-info p{font-size:12px;color:#888;margin-top:3px}
+.toggle{position:relative;width:48px;height:26px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:#ddd;border-radius:26px;cursor:pointer;transition:.2s}
+.toggle-slider::before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle input:checked+.toggle-slider{background:#003087}
+.toggle input:checked+.toggle-slider::before{transform:translateX(22px)}
+#result-section{display:none}
+#result-label{font-size:12px;font-weight:700;color:#888;letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.badge{background:#e8f5e9;color:#2e7d32;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700}
+#result-text{width:100%;min-height:120px;border:1px solid #e0e0e0;border-radius:8px;padding:14px;font-size:15px;line-height:1.65;color:#222;resize:vertical;font-family:inherit;outline:none}
+#result-text:focus{border-color:#003087}
+#copy-btn{margin-top:12px;width:100%;padding:13px;background:#003087;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s;letter-spacing:.3px}
+#copy-btn:hover{background:#1F4E79}
+#copy-btn.copied{background:#2e7d32}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <rect x="9" y="2" width="6" height="12" rx="3" fill="white" opacity=".9"/>
+    <path d="M5 10a7 7 0 0 0 14 0" stroke="white" stroke-width="2" stroke-linecap="round"/>
+    <line x1="12" y1="17" x2="12" y2="22" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <h1>Whisper</h1>
+  <span class="sub">Voice to Text</span>
+</header>
+
+<main>
+  <div class="card">
+    <div class="record-area">
+      <button id="record-btn" title="Click to record">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+          <rect x="9" y="2" width="6" height="12" rx="3" fill="white"/>
+          <path d="M5 10a7 7 0 0 0 14 0" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          <line x1="12" y1="17" x2="12" y2="22" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span id="btn-label">RECORD</span>
+      </button>
+      <div id="status">Tap to start recording</div>
+    </div>
+
+    <div class="divider">or upload a file</div>
+
+    <div class="upload-area" id="upload-area">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003087" stroke-width="1.5">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p>Drop an audio file here or click to browse</p>
+      <p class="hint">MP3, MP4, M4A, WAV, OGG, WebM — meetings, voice memos, any audio</p>
+      <input type="file" id="file-input" accept="audio/*,video/webm">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <h3>AI Cleanup</h3>
+        <p>Remove filler words and fix punctuation via Bedrock Nova Micro</p>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="cleanup-toggle">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card" id="result-section">
+    <div id="result-label">Result</div>
+    <textarea id="result-text" readonly></textarea>
+    <button id="copy-btn" onclick="copyText()">Copy to Clipboard</button>
+  </div>
+</main>
+
+<script>
+let mediaRecorder=null,audioChunks=[],isRecording=false;
+const recordBtn=document.getElementById('record-btn');
+const btnLabel=document.getElementById('btn-label');
+const status=document.getElementById('status');
+const resultSection=document.getElementById('result-section');
+const resultText=document.getElementById('result-text');
+const resultLabel=document.getElementById('result-label');
+const uploadArea=document.getElementById('upload-area');
+const fileInput=document.getElementById('file-input');
+
+recordBtn.addEventListener('click',async()=>{
+  if(isRecording){stopRecording()}else{await startRecording()}
+});
+
+async function startRecording(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const mimeType=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+    mediaRecorder=new MediaRecorder(stream,mimeType?{mimeType}:{});
+    audioChunks=[];
+    mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data)};
+    mediaRecorder.onstop=async()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(audioChunks,{type:'audio/webm'});
+      await sendAudio(blob,'recording.webm');
+    };
+    mediaRecorder.start(200);
+    isRecording=true;
+    recordBtn.classList.add('recording');
+    btnLabel.textContent='STOP';
+    setStatus('Recording...','active');
+  }catch(err){setStatus('Microphone access denied','')}
+}
+
+function stopRecording(){
+  if(mediaRecorder&&mediaRecorder.state!=='inactive'){
+    mediaRecorder.stop();
+    isRecording=false;
+    recordBtn.classList.remove('recording');
+    btnLabel.textContent='RECORD';
+    setStatus('Transcribing...','active');
+  }
+}
+
+uploadArea.addEventListener('click',()=>fileInput.click());
+uploadArea.addEventListener('dragover',e=>{e.preventDefault();uploadArea.classList.add('dragover')});
+uploadArea.addEventListener('dragleave',()=>uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop',e=>{
+  e.preventDefault();uploadArea.classList.remove('dragover');
+  const f=e.dataTransfer.files[0];if(f)handleFile(f);
+});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0])});
+
+function handleFile(file){
+  setStatus('Transcribing '+file.name+'...','active');
+  sendAudio(file,file.name);
+}
+
+async function sendAudio(blob,filename){
+  const cleanup=document.getElementById('cleanup-toggle').checked;
+  const fd=new FormData();
+  fd.append('audio',blob,filename);
+  fd.append('cleanup',cleanup.toString());
+  try{
+    const res=await fetch('/transcribe',{method:'POST',body:fd});
+    const data=await res.json();
+    if(data.error&&!data.text){setStatus('Error: '+data.error,'');return}
+    resultText.value=data.text||'';
+    resultSection.style.display='block';
+    resultLabel.innerHTML='Result '+(data.cleaned?'<span class="badge">✓ AI Cleaned</span>':'');
+    setStatus('Done — copy your text below','done');
+    resultText.focus();resultText.select();
+  }catch(err){setStatus('Network error','');}
+}
+
+function setStatus(msg,cls){status.textContent=msg;status.className=cls||''}
+
+function copyText(){
+  const text=resultText.value;if(!text)return;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✓ Copied!';btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='Copy to Clipboard';btn.classList.remove('copied')},2000);
+  });
+}
+</script>
+</body>
+</html>

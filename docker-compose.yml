@@ -1,0 +1,12 @@
+services:
+  whisper-web:
+    build: .
+    container_name: whisper-web
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    environment:
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_DEFAULT_PROFILE=default
