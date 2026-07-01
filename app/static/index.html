@@ -9,21 +9,29 @@
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f0f4f8;min-height:100vh;display:flex;flex-direction:column}
 header{background:#003087;color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 header h1{font-size:18px;font-weight:600;letter-spacing:.5px}
-header .sub{font-size:13px;opacity:.65;margin-left:auto}
+header .sub{font-size:13px;opacity:.85;margin-left:auto}
 main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:flex;flex-direction:column;gap:20px}
 .card{background:#fff;border-radius:12px;padding:28px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .record-area{display:flex;flex-direction:column;align-items:center;gap:16px}
 #record-btn{width:100px;height:100px;border-radius:50%;border:none;background:#003087;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:all .2s;box-shadow:0 4px 16px rgba(0,48,135,.3);font-size:12px;font-weight:700;letter-spacing:.5px}
-#record-btn:hover{transform:scale(1.05)}
+#record-btn:hover:not(:disabled){transform:scale(1.05)}
+#record-btn:disabled{opacity:.5;cursor:not-allowed}
 #record-btn.recording{background:#c00000;box-shadow:0 4px 20px rgba(192,0,0,.4);animation:pulse 1.5s infinite}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-#status{font-size:14px;color:#666;min-height:20px;text-align:center}
+#rec-timer{font-size:20px;font-weight:700;color:#c00000;font-variant-numeric:tabular-nums;min-height:26px;display:none}
+#rec-timer.active{display:block}
+#status{font-size:14px;color:#666;min-height:20px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
 #status.active{color:#c00000;font-weight:500}
 #status.done{color:#2e7d32;font-weight:500}
+#status.error{color:#c00000;font-weight:600;background:#fdecea;padding:8px 14px;border-radius:8px}
+.spinner{width:14px;height:14px;border:2px solid #e0d0d0;border-top-color:#c00000;border-radius:50%;animation:spin .7s linear infinite;display:none}
+.spinner.active{display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
 .divider{display:flex;align-items:center;gap:12px;color:#aaa;font-size:12px;font-weight:500;margin:20px 0}
 .divider::before,.divider::after{content:'';flex:1;height:1px;background:#eee}
-.upload-area{border:2px dashed #d0d8e8;border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;background:#f8fafc}
+.upload-area{border:2px dashed #d0d8e8;border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;background:#f8fafc;touch-action:manipulation}
 .upload-area:hover,.upload-area.dragover{border-color:#003087;background:#f0f4ff}
+.upload-area.disabled{opacity:.5;pointer-events:none}
 .upload-area p{font-size:14px;color:#666;margin-top:8px}
 .upload-area .hint{font-size:12px;color:#aaa;margin-top:4px}
 #file-input{display:none}
@@ -37,8 +45,9 @@ main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:f
 .toggle input:checked+.toggle-slider{background:#003087}
 .toggle input:checked+.toggle-slider::before{transform:translateX(22px)}
 #result-section{display:none}
-#result-label{font-size:12px;font-weight:700;color:#888;letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+#result-label{font-size:12px;font-weight:700;color:#888;letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .badge{background:#e8f5e9;color:#2e7d32;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700}
+#word-count{font-size:10px;color:#aaa;font-weight:600;text-transform:none;letter-spacing:normal;margin-left:auto}
 #result-text{width:100%;min-height:120px;border:1px solid #e0e0e0;border-radius:8px;padding:14px;font-size:15px;line-height:1.65;color:#222;resize:vertical;font-family:inherit;outline:none}
 #result-text:focus{border-color:#003087}
 #copy-btn{margin-top:12px;width:100%;padding:13px;background:#003087;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:background .2s;letter-spacing:.3px}
@@ -61,7 +70,7 @@ main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:f
 <main>
   <div class="card">
     <div class="record-area">
-      <button id="record-btn" title="Click to record">
+      <button id="record-btn" title="Click to record" aria-label="Start recording">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
           <rect x="9" y="2" width="6" height="12" rx="3" fill="white"/>
           <path d="M5 10a7 7 0 0 0 14 0" stroke="white" stroke-width="2" stroke-linecap="round"/>
@@ -69,12 +78,13 @@ main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:f
         </svg>
         <span id="btn-label">RECORD</span>
       </button>
-      <div id="status">Tap to start recording</div>
+      <div id="rec-timer" aria-hidden="true">0:00</div>
+      <div id="status" role="status" aria-live="polite">Tap to start recording</div>
     </div>
 
     <div class="divider">or upload a file</div>
 
-    <div class="upload-area" id="upload-area">
+    <div class="upload-area" id="upload-area" role="button" tabindex="0" aria-label="Upload an audio file">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003087" stroke-width="1.5">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
         <polyline points="17 8 12 3 7 8"/>
@@ -89,28 +99,30 @@ main{flex:1;max-width:640px;margin:0 auto;width:100%;padding:28px 20px;display:f
   <div class="card">
     <div class="toggle-row">
       <div class="toggle-info">
-        <h3>AI Cleanup</h3>
+        <h3 id="cleanup-label">AI Cleanup</h3>
         <p>Remove filler words and fix punctuation via Bedrock Nova Micro</p>
       </div>
       <label class="toggle">
-        <input type="checkbox" id="cleanup-toggle">
+        <input type="checkbox" id="cleanup-toggle" aria-labelledby="cleanup-label">
         <span class="toggle-slider"></span>
       </label>
     </div>
   </div>
 
   <div class="card" id="result-section">
-    <div id="result-label">Result</div>
+    <div id="result-label">Result <span id="word-count"></span></div>
     <textarea id="result-text" readonly></textarea>
     <button id="copy-btn" onclick="copyText()">Copy to Clipboard</button>
   </div>
 </main>
 
 <script>
-let mediaRecorder=null,audioChunks=[],isRecording=false;
+let mediaRecorder=null,audioChunks=[],isRecording=false,isProcessing=false;
+let recStartTime=null,recTimerInterval=null;
 const recordBtn=document.getElementById('record-btn');
 const btnLabel=document.getElementById('btn-label');
 const status=document.getElementById('status');
+const recTimer=document.getElementById('rec-timer');
 const resultSection=document.getElementById('result-section');
 const resultText=document.getElementById('result-text');
 const resultLabel=document.getElementById('result-label');
@@ -118,14 +130,42 @@ const uploadArea=document.getElementById('upload-area');
 const fileInput=document.getElementById('file-input');
 
 recordBtn.addEventListener('click',async()=>{
+  if(isProcessing)return;
   if(isRecording){stopRecording()}else{await startRecording()}
 });
+
+function setBusy(busy){
+  isProcessing=busy;
+  recordBtn.disabled=busy&&!isRecording;
+  uploadArea.classList.toggle('disabled',busy);
+}
+
+function formatTime(ms){
+  const s=Math.floor(ms/1000);
+  const m=Math.floor(s/60);
+  const rem=s%60;
+  return m+':'+String(rem).padStart(2,'0');
+}
+
+function startTimer(){
+  recStartTime=Date.now();
+  recTimer.classList.add('active');
+  recTimer.textContent='0:00';
+  recTimerInterval=setInterval(()=>{
+    recTimer.textContent=formatTime(Date.now()-recStartTime);
+  },250);
+}
+
+function stopTimer(){
+  clearInterval(recTimerInterval);
+  recTimerInterval=null;
+  recTimer.classList.remove('active');
+}
 
 async function startRecording(){
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const mimeType=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))||'';
-    mediaRecorder=new MediaRecorder(stream,mimeType?{mimeType}:{});
+    mediaRecorder=new MediaRecorder(stream);
     audioChunks=[];
     mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data)};
     mediaRecorder.onstop=async()=>{
@@ -136,32 +176,44 @@ async function startRecording(){
     mediaRecorder.start(200);
     isRecording=true;
     recordBtn.classList.add('recording');
+    recordBtn.setAttribute('aria-label','Stop recording');
     btnLabel.textContent='STOP';
+    startTimer();
     setStatus('Recording...','active');
-  }catch(err){setStatus('Microphone access denied','')}
+  }catch(err){
+    setStatus('Microphone access denied — check your browser settings to allow the microphone, then reload the page.','error');
+  }
 }
 
 function stopRecording(){
   if(mediaRecorder&&mediaRecorder.state!=='inactive'){
     mediaRecorder.stop();
     isRecording=false;
+    stopTimer();
     recordBtn.classList.remove('recording');
+    recordBtn.setAttribute('aria-label','Start recording');
     btnLabel.textContent='RECORD';
-    setStatus('Transcribing...','active');
+    setStatus('Transcribing...','active',true);
+    setBusy(true);
   }
 }
 
-uploadArea.addEventListener('click',()=>fileInput.click());
-uploadArea.addEventListener('dragover',e=>{e.preventDefault();uploadArea.classList.add('dragover')});
+uploadArea.addEventListener('click',()=>{if(!isProcessing)fileInput.click()});
+uploadArea.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&!isProcessing){e.preventDefault();fileInput.click()}
+});
+uploadArea.addEventListener('dragover',e=>{e.preventDefault();if(!isProcessing)uploadArea.classList.add('dragover')});
 uploadArea.addEventListener('dragleave',()=>uploadArea.classList.remove('dragover'));
 uploadArea.addEventListener('drop',e=>{
   e.preventDefault();uploadArea.classList.remove('dragover');
+  if(isProcessing)return;
   const f=e.dataTransfer.files[0];if(f)handleFile(f);
 });
 fileInput.addEventListener('change',()=>{if(fileInput.files[0])handleFile(fileInput.files[0])});
 
 function handleFile(file){
-  setStatus('Transcribing '+file.name+'...','active');
+  setStatus('Transcribing '+file.name+'...','active',true);
+  setBusy(true);
   sendAudio(file,file.name);
 }
 
@@ -173,16 +225,31 @@ async function sendAudio(blob,filename){
   try{
     const res=await fetch('/transcribe',{method:'POST',body:fd});
     const data=await res.json();
-    if(data.error&&!data.text){setStatus('Error: '+data.error,'');return}
+    setBusy(false);
+    if(data.error&&!data.text){setStatus('Error: '+data.error,'error');return}
     resultText.value=data.text||'';
     resultSection.style.display='block';
-    resultLabel.innerHTML='Result '+(data.cleaned?'<span class="badge">✓ AI Cleaned</span>':'');
+    resultLabel.innerHTML='Result '+(data.cleaned?'<span class="badge">✓ AI Cleaned</span>':'')+'<span id="word-count"></span>';
+    updateWordCount(data.text||'');
     setStatus('Done — copy your text below','done');
     resultText.focus();resultText.select();
-  }catch(err){setStatus('Network error','');}
+  }catch(err){
+    setBusy(false);
+    setStatus('Network error — check your connection and try again.','error');
+  }
 }
 
-function setStatus(msg,cls){status.textContent=msg;status.className=cls||''}
+function updateWordCount(text){
+  const wc=document.getElementById('word-count');
+  if(!wc)return;
+  const words=text.trim()?text.trim().split(/\s+/).length:0;
+  wc.textContent=words+' word'+(words===1?'':'s')+' · '+text.length+' chars';
+}
+
+function setStatus(msg,cls,showSpinner){
+  status.className=cls||'';
+  status.innerHTML=(showSpinner?'<span class="spinner active"></span>':'')+msg;
+}
 
 function copyText(){
   const text=resultText.value;if(!text)return;
