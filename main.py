@@ -62,6 +62,7 @@ async def transcribe(
     else:                                                   suffix = ".webm"
 
     # Temp file: assign path before write so finally can always clean up
+    raw_text = ""
     tmp_path = None
     try:
         data = await audio.read()
@@ -110,12 +111,10 @@ async def transcribe(
     except HTTPException:
         raise
     except Exception as e:
-        # Error exposure fix: log internally, return generic message to client
         import logging
         logging.getLogger("whisper-web").error("Transcribe error: %s", e, exc_info=True)
         return JSONResponse(
-            {"text": raw_text if 'raw_text' in dir() else "", "cleaned": False,
-             "error": "Transcription failed"},
+            {"text": raw_text, "cleaned": False, "error": "Transcription failed"},
             status_code=500
         )
     finally:
